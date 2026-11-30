@@ -1,0 +1,15 @@
+Options -Indexes
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Pastas internas nunca devem ser servidas diretamente pelo Apache.
+    RewriteRule ^(app|database|scripts|tests)(/|$) - [F,L]
+
+    # Redireciona a raiz do projeto para o document root público.
+    RewriteRule ^$ public/ [R=302,L]
+</IfModule>

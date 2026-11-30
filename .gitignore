@@ -1,0 +1,22 @@
+# Configuração local e credenciais
+.env
+.env.*
+!.env.example
+
+# Dependências e artefatos
+vendor/
+node_modules/
+.runtime/
+*.log
+*.tmp
+*.cache
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Evidências locais de teste
+tests/.cookies/
+tests/.last-run.json

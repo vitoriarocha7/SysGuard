@@ -160,7 +160,7 @@ Rotas declaradas em `app/routes.php` no formato `[método, caminho, handler, mid
 ## 6. Identidade visual
 
 - Nome: **SysGuard**.
-- Paleta: azul-marinho (`#0a2135`) + verde de proteção (`#0d9b8a`) sobre fundo claro.
+- Paleta: azul-marinho (`#0a2135` / `#0f3057`) + branco e azul claro de apoio (`#e9f0f8`) sobre fundo claro.
 - Ícone: escudo com check, reforçando a proposta de monitoramento e proteção.
 - Layout responsivo com breakpoints em 1080, 920, 680 e 430 px.
 - Acessibilidade: `skip-link`, foco visível, `aria-*`, contraste e `prefers-reduced-motion`.

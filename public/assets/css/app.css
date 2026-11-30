@@ -10,9 +10,9 @@
     --panel: #ffffff;
     --border: #dbe6ed;
     --border-strong: #c6d5df;
-    --accent: #0d9b8a;
-    --accent-strong: #087c70;
-    --accent-soft: #e5f8f4;
+    --accent: #1b4d86;
+    --accent-strong: #0f3057;
+    --accent-soft: #e9f0f8;
     --warning: #a75b08;
     --warning-bg: #fff4df;
     --info: #1368b3;
@@ -43,7 +43,7 @@ body {
     margin: 0;
     color: var(--ink);
     background:
-        radial-gradient(circle at 92% 4%, rgba(13, 155, 138, 0.09), transparent 26rem),
+        radial-gradient(circle at 92% 4%, rgba(27, 77, 134, 0.09), transparent 26rem),
         radial-gradient(circle at 4% 88%, rgba(16, 49, 75, 0.055), transparent 22rem),
         var(--bg);
     font-family: var(--font);
@@ -128,7 +128,7 @@ h3 {
 }
 
 :focus-visible {
-    outline: 3px solid rgba(13, 155, 138, 0.42);
+    outline: 3px solid rgba(27, 77, 134, 0.42);
     outline-offset: 2px;
 }
 
@@ -176,8 +176,8 @@ h3 {
     align-items: center;
     justify-content: center;
     border-radius: 13px;
-    background: linear-gradient(145deg, var(--accent), #0a766c);
-    box-shadow: 0 8px 18px rgba(13, 155, 138, 0.22);
+    background: linear-gradient(145deg, var(--accent), #0b2a4a);
+    box-shadow: 0 8px 18px rgba(27, 77, 134, 0.22);
     color: #fff;
 }
 
@@ -319,7 +319,7 @@ h3 {
 .button-primary {
     background: var(--accent);
     color: #fff;
-    box-shadow: 0 8px 18px rgba(13, 155, 138, 0.18);
+    box-shadow: 0 8px 18px rgba(27, 77, 134, 0.18);
 }
 
 .button-primary:hover {
@@ -418,7 +418,7 @@ h3 {
 }
 
 .eyebrow-light {
-    color: #7be0d2;
+    color: #9fc3e8;
 }
 
 .panel {
@@ -786,7 +786,7 @@ h3 {
 }
 
 .security-panel {
-    background: linear-gradient(180deg, #fff, #f8fbfa);
+    background: linear-gradient(180deg, #fff, #f7fafd);
 }
 
 .mini-checks {
@@ -872,7 +872,7 @@ h3 {
 .field select:focus,
 .field textarea:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 4px rgba(13, 155, 138, 0.1);
+    box-shadow: 0 0 0 4px rgba(27, 77, 134, 0.1);
 }
 
 .field.has-error input,
@@ -1087,9 +1087,9 @@ h3 {
     align-items: flex-start;
     gap: 14px;
     padding: 18px 20px;
-    border: 1px solid #cde9e3;
+    border: 1px solid #c9dcf0;
     border-radius: var(--radius-md);
-    background: linear-gradient(135deg, #f0fbf8, #f8fdfc);
+    background: linear-gradient(135deg, #f1f6fc, #f8fbfe);
 }
 
 .info-strip-icon {
@@ -1100,7 +1100,7 @@ h3 {
     align-items: center;
     justify-content: center;
     border-radius: 10px;
-    background: #d9f3ed;
+    background: #dbe9f7;
     color: var(--accent-strong);
     font-size: 1.2rem;
     font-weight: 700;
@@ -1173,7 +1173,7 @@ h3 {
 .response-content {
     padding: 16px;
     border-radius: 11px;
-    background: #f6fbfa;
+    background: #f4f8fc;
 }
 
 .meta-grid {
@@ -1208,8 +1208,8 @@ h3 {
 }
 
 .admin-panel {
-    border-color: #c9e7e1;
-    background: linear-gradient(180deg, #fff, #fbfefd);
+    border-color: #cadcf0;
+    background: linear-gradient(180deg, #fff, #fbfdff);
 }
 
 /* Timeline */
@@ -1269,7 +1269,7 @@ h3 {
     border-color: var(--accent);
     background: var(--accent-soft);
     color: var(--accent-strong);
-    box-shadow: 0 0 0 4px rgba(13, 155, 138, 0.1);
+    box-shadow: 0 0 0 4px rgba(27, 77, 134, 0.1);
 }
 
 .timeline-item strong {
@@ -1309,7 +1309,7 @@ h3 {
     overflow: hidden;
     padding: clamp(30px, 5vw, 58px);
     background:
-        radial-gradient(circle at 75% 20%, rgba(13, 155, 138, 0.24), transparent 24rem),
+        radial-gradient(circle at 75% 20%, rgba(27, 77, 134, 0.28), transparent 24rem),
         radial-gradient(circle at 12% 90%, rgba(51, 113, 160, 0.2), transparent 22rem),
         linear-gradient(150deg, var(--navy-900), var(--navy-950));
     color: #fff;
@@ -1376,8 +1376,8 @@ h3 {
     justify-content: center;
     margin-top: 1px;
     border-radius: 50%;
-    background: rgba(13, 155, 138, 0.22);
-    color: #82e7d9;
+    background: rgba(27, 77, 134, 0.22);
+    color: #a9c8e8;
     font-size: 0.64rem;
 }
 
@@ -1401,8 +1401,8 @@ h3 {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #34d399;
-    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.12);
+    background: #5aa9e6;
+    box-shadow: 0 0 0 4px rgba(90, 169, 230, 0.2);
 }
 
 .auth-main {
@@ -1482,7 +1482,7 @@ h3 {
     place-items: center;
     padding: 30px 20px;
     background:
-        radial-gradient(circle at 50% 10%, rgba(13, 155, 138, 0.09), transparent 30rem),
+        radial-gradient(circle at 50% 10%, rgba(27, 77, 134, 0.09), transparent 30rem),
         var(--bg);
 }
 

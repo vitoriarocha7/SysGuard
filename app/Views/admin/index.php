@@ -11,6 +11,7 @@ use App\Models\Ticket;
         <p class="muted">Todos os chamados, indicadores em tempo real e trilha recente de auditoria.</p>
     </div>
     <div class="heading-actions">
+        <a class="button button-secondary" href="<?= e(url('admin/users')) ?>">Gerenciar usuários</a>
         <a class="button button-secondary" href="<?= e(url('tickets')) ?>">Gerenciar chamados</a>
         <a class="button button-primary" href="<?= e(url('tickets/create')) ?>">+ Novo chamado</a>
     </div>

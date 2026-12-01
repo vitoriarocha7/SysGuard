@@ -43,7 +43,8 @@ $firstName = preg_split('/\s+/u', trim($displayName))[0] ?? $displayName;
 
         <nav class="main-nav" aria-label="Navegação principal">
             <?php if ($isAdmin): ?>
-                <a class="nav-link<?= $active('admin') ?>" href="<?= e(url('admin')) ?>">Painel</a>
+                <a class="nav-link<?= $current === 'admin' ? ' is-active' : '' ?>" href="<?= e(url('admin')) ?>">Painel</a>
+                <a class="nav-link<?= $active('admin/users') ?>" href="<?= e(url('admin/users')) ?>">Usuários</a>
             <?php else: ?>
                 <a class="nav-link<?= $current === 'dashboard' ? ' is-active' : '' ?>" href="<?= e(url('dashboard')) ?>">Meu painel</a>
             <?php endif; ?>

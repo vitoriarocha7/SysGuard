@@ -7,12 +7,15 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(190) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     perfil ENUM('funcionario', 'administrador') NOT NULL DEFAULT 'funcionario',
+    active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_email (email),
     KEY idx_users_perfil (perfil),
+    KEY idx_users_active (active),
     CONSTRAINT chk_users_nome CHECK (CHAR_LENGTH(TRIM(nome)) >= 3),
-    CONSTRAINT chk_users_email CHECK (CHAR_LENGTH(email) <= 190)
+    CONSTRAINT chk_users_email CHECK (CHAR_LENGTH(email) <= 190),
+    CONSTRAINT chk_users_active CHECK (active IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tickets (
@@ -36,6 +39,26 @@ CREATE TABLE IF NOT EXISTS tickets (
         ON DELETE RESTRICT,
     CONSTRAINT chk_tickets_titulo CHECK (CHAR_LENGTH(TRIM(titulo)) >= 5),
     CONSTRAINT chk_tickets_descricao CHECK (CHAR_LENGTH(TRIM(descricao)) >= 10)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_comments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ticket_id BIGINT UNSIGNED NOT NULL,
+    user_id BIGINT UNSIGNED NULL,
+    body TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_ticket_comments_ticket_created (ticket_id, created_at),
+    KEY idx_ticket_comments_user (user_id),
+    CONSTRAINT fk_ticket_comments_ticket
+        FOREIGN KEY (ticket_id) REFERENCES tickets (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT fk_ticket_comments_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    CONSTRAINT chk_ticket_comments_body CHECK (CHAR_LENGTH(TRIM(body)) >= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS login_attempts (

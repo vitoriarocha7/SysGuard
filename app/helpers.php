@@ -145,6 +145,10 @@ function audit_action_label(string $action): string
         'chamado_atualizado' => 'Chamado atualizado',
         'chamado_excluido' => 'Chamado excluído',
         'chamado_atendimento' => 'Atendimento atualizado',
+        'comentario_adicionado' => 'Comentário publicado',
+        'usuario_ativado' => 'Usuário reativado',
+        'usuario_desativado' => 'Usuário desativado',
+        'usuario_perfil_alterado' => 'Perfil de usuário alterado',
         default => ucfirst(str_replace('_', ' ', $action)),
     };
 }

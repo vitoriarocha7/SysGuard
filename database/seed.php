@@ -32,6 +32,7 @@ foreach (['administrador' => $adminPassword, 'funcionário' => $userPassword] as
 $pdo = Database::pdo();
 $createdUsers = 0;
 $createdTickets = 0;
+$createdComments = 0;
 
 $ensureUser = static function (string $name, string $email, string $password, string $role) use ($pdo, &$createdUsers): int {
     $stmt = $pdo->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
@@ -97,6 +98,54 @@ $ensureTicket = static function (
     ]);
     $createdTickets++;
     echo "[+] Chamado criado: {$title} ({$status})\n";
+};
+
+$ensureComment = static function (
+    string $ticketTitle,
+    string $authorEmail,
+    string $body,
+    string $createdAt
+) use ($pdo, &$createdComments): void {
+    $ticketStmt = $pdo->prepare('SELECT id FROM tickets WHERE titulo = :titulo LIMIT 1');
+    $ticketStmt->execute([':titulo' => $ticketTitle]);
+    $ticketId = $ticketStmt->fetchColumn();
+
+    $userStmt = $pdo->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
+    $userStmt->execute([':email' => $authorEmail]);
+    $userId = $userStmt->fetchColumn();
+
+    if ($ticketId === false || $userId === false) {
+        echo "[!] Comentário ignorado: chamado ou usuário não encontrado ({$ticketTitle}).\n";
+        return;
+    }
+
+    $existsStmt = $pdo->prepare(
+        'SELECT COUNT(*) FROM ticket_comments
+         WHERE ticket_id = :ticket_id AND user_id = :user_id AND body = :body'
+    );
+    $existsStmt->execute([
+        ':ticket_id' => (int) $ticketId,
+        ':user_id' => (int) $userId,
+        ':body' => $body,
+    ]);
+
+    if ((int) $existsStmt->fetchColumn() > 0) {
+        echo "[=] Comentário já existe: {$ticketTitle}\n";
+        return;
+    }
+
+    $insertStmt = $pdo->prepare(
+        'INSERT INTO ticket_comments (ticket_id, user_id, body, created_at)
+         VALUES (:ticket_id, :user_id, :body, :created_at)'
+    );
+    $insertStmt->execute([
+        ':ticket_id' => (int) $ticketId,
+        ':user_id' => (int) $userId,
+        ':body' => $body,
+        ':created_at' => $createdAt,
+    ]);
+    $createdComments++;
+    echo "[+] Comentário criado em: {$ticketTitle}\n";
 };
 
 try {
@@ -172,6 +221,34 @@ try {
         date('Y-m-d H:i:s', time() - (10 * 86400))
     );
 
+    $ensureComment(
+        'Falha de conexão no setor',
+        $adminEmail,
+        'Identificamos a instabilidade no switch do andar e estamos validando a configuração do ponto de rede. O setor de vendas permanece priorizado.',
+        date('Y-m-d H:i:s', time() - (4 * 86400))
+    );
+
+    $ensureComment(
+        'Falha de conexão no setor',
+        'carlos@example.com',
+        'O acesso voltou por alguns minutos no fim da tarde, mas caiu novamente. As quatro estações continuam afetadas.',
+        date('Y-m-d H:i:s', time() - (3 * 86400))
+    );
+
+    $ensureComment(
+        'Acesso à pasta compartilhada',
+        'mariana@example.com',
+        'O gestor do setor de compras já enviou a aprovação de acesso por e-mail para a equipe de infraestrutura.',
+        date('Y-m-d H:i:s', time() - (3 * 86400))
+    );
+
+    $ensureComment(
+        'Acesso à pasta compartilhada',
+        $adminEmail,
+        'Permissão concedida e validada com a usuária. O acesso à pasta compartilhada foi restabelecido.',
+        date('Y-m-d H:i:s', time() - (2 * 86400))
+    );
+
     $pdo->commit();
 } catch (Throwable $exception) {
     if ($pdo->inTransaction()) {
@@ -181,7 +258,7 @@ try {
     exit(1);
 }
 
-echo "\nSeed concluído: {$createdUsers} usuário(s) e {$createdTickets} chamado(s) criado(s).\n";
+echo "\nSeed concluído: {$createdUsers} usuário(s), {$createdTickets} chamado(s) e {$createdComments} comentário(s) criado(s).\n";
 echo "Administrador: {$adminEmail}\n";
 echo "Funcionários: carlos@example.com e mariana@example.com\n";
 echo "As senhas foram lidas do .env e não são exibidas.\n";

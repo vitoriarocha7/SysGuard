@@ -67,6 +67,15 @@ final class AuthController
         $passwordMatches = password_verify($password, $hash);
         $valid = $user !== null && $passwordMatches;
 
+        if ($valid && (int) ($user['active'] ?? 1) !== 1) {
+            $attempts->record($email, $ip);
+            Audit::log('login_falhou', 'sessao', null, 'conta desativada');
+
+            // Mesma mensagem genérica para não revelar o estado da conta.
+            $this->renderLogin(['geral' => 'E-mail ou senha inválidos.'], $email);
+            return;
+        }
+
         if (!$valid) {
             $attempts->record($email, $ip);
             Audit::log('login_falhou', 'sessao', null, 'credenciais inválidas');

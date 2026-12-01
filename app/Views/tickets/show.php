@@ -111,6 +111,65 @@ $timelineSteps = [
             <?php endif; ?>
         </section>
 
+        <section class="panel comments-panel" aria-labelledby="comentarios-titulo">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="comentarios-titulo">Histórico de comentários</h2>
+                    <p class="muted">Conversa entre o solicitante e a equipe de TI, em ordem cronológica.</p>
+                </div>
+                <span class="badge badge-neutral"><?= e(count($comments)) ?> comentário<?= count($comments) === 1 ? '' : 's' ?></span>
+            </div>
+
+            <?php if ($comments === []): ?>
+                <p class="muted">Nenhum comentário registrado ainda. Use o formulário abaixo para iniciar o histórico.</p>
+            <?php else: ?>
+                <ol class="comment-list">
+                    <?php foreach ($comments as $comment): ?>
+                        <?php
+                        $commentAuthor = (string) ($comment['autor_nome'] ?? 'Usuário removido');
+                        $commentIsAdmin = ($comment['autor_perfil'] ?? '') === 'administrador';
+                        ?>
+                        <li class="comment-item<?= $commentIsAdmin ? ' is-staff' : '' ?>">
+                            <span class="comment-avatar" aria-hidden="true"><?= e(user_initials($commentAuthor)) ?></span>
+                            <div class="comment-content">
+                                <div class="comment-meta">
+                                    <strong><?= e($commentAuthor) ?></strong>
+                                    <span class="badge <?= $commentIsAdmin ? 'badge-info' : 'badge-neutral' ?>">
+                                        <?= $commentIsAdmin ? 'Equipe de TI' : 'Solicitante' ?>
+                                    </span>
+                                    <time datetime="<?= e((string) $comment['created_at']) ?>"><?= e(format_datetime((string) $comment['created_at'])) ?></time>
+                                </div>
+                                <div class="comment-body"><?= nl2br(e((string) $comment['body'])) ?></div>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                </ol>
+            <?php endif; ?>
+
+            <?php $commentErrors = $commentError !== null ? ['comentario' => $commentError] : []; ?>
+            <form method="post" action="<?= e(url('tickets/' . (int) $ticket['id'] . '/comentarios')) ?>" class="form-stack comment-form" novalidate>
+                <?= csrf_field() ?>
+
+                <div class="field<?= invalid_class($commentErrors, 'comentario') ?>">
+                    <label for="comentario">Adicionar comentário</label>
+                    <textarea
+                        id="comentario"
+                        name="comentario"
+                        rows="4"
+                        maxlength="2000"
+                        placeholder="Complemente as informações ou responda à equipe de TI."
+                        <?= isset($commentErrors['comentario']) ? 'aria-invalid="true" aria-describedby="error-comentario"' : '' ?>
+                    ><?= e($commentBody) ?></textarea>
+                    <small class="field-hint">Máximo de 2.000 caracteres. Visível apenas para você e para a administração.</small>
+                    <?= field_error($commentErrors, 'comentario') ?>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="button button-secondary">Publicar comentário</button>
+                </div>
+            </form>
+        </section>
+
         <?php if ($isAdmin): ?>
             <section class="panel admin-panel">
                 <div class="panel-heading">

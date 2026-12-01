@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Auth;
 use App\Models\Ticket;
+use App\Repositories\CommentRepository;
 use App\Repositories\TicketRepository;
 use App\Support\Audit;
 use App\View;
@@ -203,12 +204,45 @@ final class TicketController
         redirect('tickets/' . $id);
     }
 
+    public function addComment(int $id): void
+    {
+        $ticket = $this->findOr404($id);
+        $user = Auth::user();
+        if ($user === null) {
+            redirect('login');
+        }
+
+        $this->authorizeView($ticket, $user);
+
+        $body = trim((string) ($_POST['comentario'] ?? ''));
+        $error = null;
+
+        if ($body === '') {
+            $error = 'Escreva um comentário antes de enviar.';
+        } elseif (mb_strlen($body) > 2000) {
+            $error = 'O comentário deve ter no máximo 2.000 caracteres.';
+        }
+
+        if ($error !== null) {
+            http_response_code(422);
+            $this->renderShow($ticket, $user, [], null, null, $error, $body);
+            return;
+        }
+
+        $commentId = (new CommentRepository())->create((int) $ticket['id'], (int) $user['id'], $body);
+        Audit::log('comentario_adicionado', 'chamado', (int) $ticket['id'], 'comentário #' . $commentId);
+        flash('success', 'Comentário publicado no histórico.');
+        redirect('tickets/' . $id);
+    }
+
     private function renderShow(
         array $ticket,
         array $user,
         array $errors = [],
         ?string $postedStatus = null,
-        ?string $postedResponse = null
+        ?string $postedResponse = null,
+        ?string $commentError = null,
+        string $commentBody = ''
     ): void {
         $isAdmin = $user['perfil'] === 'administrador';
         $isOwner = (int) $ticket['user_id'] === (int) $user['id'];
@@ -225,6 +259,9 @@ final class TicketController
             'formStatus' => $postedStatus ?? $ticket['status'],
             'formResponse' => $postedResponse ?? (string) ($ticket['resposta'] ?? ''),
             'errors' => $errors,
+            'comments' => (new CommentRepository())->forTicket((int) $ticket['id']),
+            'commentError' => $commentError,
+            'commentBody' => $commentBody,
         ]);
     }
 

@@ -28,7 +28,7 @@ final class Auth
         }
 
         $user = (new UserRepository())->findById((int) $userId);
-        if ($user === null) {
+        if ($user === null || (int) ($user['active'] ?? 1) !== 1) {
             Security::destroySession();
             return null;
         }

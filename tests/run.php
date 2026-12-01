@@ -580,6 +580,116 @@ $suite('16. POST sem autenticação também exige CSRF', static function () use 
 });
 
 /* --------------------------------------------------------------------------
+ * Extras: gestão de usuários e histórico de comentários
+ * ----------------------------------------------------------------------- */
+
+$suite('17. Administrador ativa/desativa contas e o bloqueio vale no login', static function () use ($baseUrl, $adminEmail, $adminPassword): void {
+    $email = 'gestao.' . bin2hex(random_bytes(4)) . '@example.com';
+    $password = 'Gestao#2026!User';
+    $repository = new UserRepository();
+    $userId = $repository->createEmployee('Teste Gestão', $email, password_hash($password, PASSWORD_DEFAULT));
+
+    $admin = new HttpClient($baseUrl);
+    testEq(303, $admin->login($adminEmail, $adminPassword)->status, 'Login do administrador falhou');
+
+    $list = $admin->get('admin/users');
+    testEq(200, $list->status, 'Listagem de usuários deveria responder 200');
+    testAssert(str_contains($list->body, $email), 'Usuário de teste não apareceu na listagem');
+
+    $token = $admin->csrfToken('admin/users');
+    testEq(303, $admin->post('admin/users/' . $userId . '/active', ['csrf_token' => $token])->status, 'Desativação deveria redirecionar');
+    testEq(0, (int) dbValue('SELECT active FROM users WHERE id = :id', [':id' => $userId]), 'Conta deveria estar inativa');
+
+    $blocked = new HttpClient($baseUrl);
+    $blockedResponse = $blocked->login($email, $password);
+    testEq(200, $blockedResponse->status, 'Conta inativa não deveria autenticar');
+    testAssert(str_contains($blockedResponse->body, 'E-mail ou senha inválidos'), 'Mensagem genérica ausente para conta inativa');
+
+    $token = $admin->csrfToken('admin/users');
+    testEq(303, $admin->post('admin/users/' . $userId . '/active', ['csrf_token' => $token])->status, 'Reativação deveria redirecionar');
+    testEq(1, (int) dbValue('SELECT active FROM users WHERE id = :id', [':id' => $userId]), 'Conta deveria estar ativa');
+
+    $reactivated = new HttpClient($baseUrl);
+    testEq(303, $reactivated->login($email, $password)->status, 'Login após reativação deveria funcionar');
+
+    $repository->deleteByEmail($email);
+});
+
+$suite('18. Funcionário não acessa a gestão de usuários', static function () use ($baseUrl, $carlosEmail, $demoPassword): void {
+    $adminId = (int) dbValue("SELECT id FROM users WHERE perfil = 'administrador' ORDER BY id ASC LIMIT 1");
+
+    $client = new HttpClient($baseUrl);
+    testEq(303, $client->login($carlosEmail, $demoPassword)->status, 'Login de Carlos falhou');
+
+    testEq(403, $client->get('admin/users')->status, 'GET /admin/users deveria retornar 403 para funcionário');
+
+    $token = $client->csrfToken('dashboard');
+    testEq(
+        403,
+        $client->post('admin/users/' . $adminId . '/active', ['csrf_token' => $token])->status,
+        'POST de gestão de usuários deveria retornar 403 para funcionário'
+    );
+    testEq(1, (int) dbValue('SELECT active FROM users WHERE id = :id', [':id' => $adminId]), 'Administrador não deveria ser desativado');
+});
+
+$suite('19. Histórico de comentários é escapado e restrito ao chamado', static function () use ($baseUrl, $carlosEmail, $demoPassword, $marianaEmail, $adminEmail, $adminPassword): void {
+    $ticketId = userTicketId($carlosEmail, 'pendente');
+    $payload = 'Comentário de teste <script>alert(9)</script> ' . bin2hex(random_bytes(3));
+
+    $carlos = new HttpClient($baseUrl);
+    testEq(303, $carlos->login($carlosEmail, $demoPassword)->status, 'Login de Carlos falhou');
+    $token = $carlos->csrfToken('tickets/' . $ticketId);
+
+    testEq(303, $carlos->post('tickets/' . $ticketId . '/comentarios', [
+        'csrf_token' => $token,
+        'comentario' => $payload,
+    ])->status, 'Publicação de comentário deveria redirecionar');
+
+    $show = $carlos->get('tickets/' . $ticketId);
+    testEq(200, $show->status, 'Chamado deveria ser exibido');
+    testAssert(str_contains($show->body, 'Histórico de comentários'), 'Painel de comentários ausente');
+    testAssert(!str_contains($show->body, '<script>alert(9)</script>'), 'Comentário foi renderizado sem escape');
+    testAssert(str_contains($show->body, '&lt;script&gt;alert(9)&lt;/script&gt;'), 'Versão escapada do comentário não encontrada');
+
+    $admin = new HttpClient($baseUrl);
+    testEq(303, $admin->login($adminEmail, $adminPassword)->status, 'Login do administrador falhou');
+    testAssert(str_contains($admin->get('tickets/' . $ticketId)->body, '&lt;script&gt;alert(9)&lt;/script&gt;'), 'Administrador deveria ver o comentário');
+
+    $before = (int) dbValue('SELECT COUNT(*) FROM ticket_comments WHERE ticket_id = :id', [':id' => $ticketId]);
+    $mariana = new HttpClient($baseUrl);
+    testEq(303, $mariana->login($marianaEmail, $demoPassword)->status, 'Login de Mariana falhou');
+    $marianaToken = $mariana->csrfToken('dashboard');
+    testEq(403, $mariana->post('tickets/' . $ticketId . '/comentarios', [
+        'csrf_token' => $marianaToken,
+        'comentario' => 'Tentativa de comentar em chamado de terceiro.',
+    ])->status, 'Comentário em chamado de terceiro deveria retornar 403');
+    testEq($before, (int) dbValue('SELECT COUNT(*) FROM ticket_comments WHERE ticket_id = :id', [':id' => $ticketId]), 'Comentário indevido foi gravado');
+
+    Database::pdo()->prepare('DELETE FROM ticket_comments WHERE ticket_id = :id AND body = :body')
+        ->execute([':id' => $ticketId, ':body' => $payload]);
+});
+
+$suite('20. Administrador não desativa nem rebaixa a própria conta', static function () use ($baseUrl, $adminEmail, $adminPassword): void {
+    $adminId = (int) dbValue(
+        'SELECT id FROM users WHERE email = :email',
+        [':email' => $adminEmail]
+    );
+
+    $admin = new HttpClient($baseUrl);
+    testEq(303, $admin->login($adminEmail, $adminPassword)->status, 'Login do administrador falhou');
+    $token = $admin->csrfToken('admin/users');
+
+    testEq(303, $admin->post('admin/users/' . $adminId . '/active', ['csrf_token' => $token])->status, 'Autodesativação deveria redirecionar com erro');
+    testEq(1, (int) dbValue('SELECT active FROM users WHERE id = :id', [':id' => $adminId]), 'Administrador não deveria ser desativado');
+    testAssert(str_contains($admin->get('admin/users')->body, 'não pode desativar a sua própria conta'), 'Aviso de autodesativação ausente');
+
+    $token = $admin->csrfToken('admin/users');
+    testEq(303, $admin->post('admin/users/' . $adminId . '/role', ['csrf_token' => $token])->status, 'Autorrebaixamento deveria redirecionar com erro');
+    testEq('administrador', dbValue('SELECT perfil FROM users WHERE id = :id', [':id' => $adminId]), 'Perfil do administrador não deveria mudar');
+    testAssert(str_contains($admin->get('admin/users')->body, 'não pode alterar o seu próprio perfil'), 'Aviso de autorrebaixamento ausente');
+});
+
+/* --------------------------------------------------------------------------
  * Execução
  * ----------------------------------------------------------------------- */
 

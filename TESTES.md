@@ -68,8 +68,12 @@ Alvo: http://127.0.0.1:8000/index.php
 [PASSOU] 14. Fluxo administrativo respeita transições e permite exclusão
 [PASSOU] 15. Sessão é regenerada no login e cabeçalhos são aplicados
 [PASSOU] 16. POST sem autenticação também exige CSRF
+[PASSOU] 17. Administrador ativa/desativa contas e o bloqueio vale no login
+[PASSOU] 18. Funcionário não acessa a gestão de usuários
+[PASSOU] 19. Histórico de comentários é escapado e restrito ao chamado
+[PASSOU] 20. Administrador não desativa nem rebaixa a própria conta
 ----------------------------------------------------------------------
-Resultado: 16 aprovado(s), 0 reprovado(s), 16 total.
+Resultado: 20 aprovado(s), 0 reprovado(s), 20 total.
 ```
 
 ---
@@ -169,6 +173,27 @@ Resultado: 16 aprovado(s), 0 reprovado(s), 16 total.
 #### 16. POST sem autenticação também exige CSRF
 - POST anônimo sem token retorna 419. ✅
 
+### 4.3 Extras: gestão de usuários e comentários
+
+#### 17. Administrador ativa/desativa contas e o bloqueio vale no login
+- Administrador cria uma conta temporária e a desativa via `/admin/users/{id}/active`.
+- Conta inativa recebe HTTP 200 com mensagem genérica e não cria sessão.
+- Reativação permite novo login.
+- Conta temporária é removida ao final. ✅
+
+#### 18. Funcionário não acessa a gestão de usuários
+- `GET /admin/users` retorna 403.
+- `POST /admin/users/{id}/active` retorna 403 e não altera o administrador. ✅
+
+#### 19. Histórico de comentários é escapado e restrito ao chamado
+- Carlos publica comentário com `<script>` no próprio chamado; saída aparece escapada.
+- Administrador visualiza o mesmo comentário.
+- Mariana recebe 403 ao tentar comentar no chamado de Carlos; nenhum registro é gravado. ✅
+
+#### 20. Administrador não desativa nem rebaixa a própria conta
+- Autodesativação e autorrebaixamento são recusados com mensagem de erro.
+- Conta permanece ativa e com perfil `administrador`. ✅
+
 ---
 
 ## 5. Verificações manuais complementares
@@ -182,7 +207,7 @@ Resultado: 16 aprovado(s), 0 reprovado(s), 16 total.
 | Responsividade | Redimensionar para 430/680/920 px | Layout adapta sem overflow |
 | Acessibilidade | Navegar por teclado | `skip-link` e foco visível |
 
-Resultado do lint: **41 arquivos PHP sem erros de sintaxe**.
+Resultado do lint: **44 arquivos PHP sem erros de sintaxe**.
 
 ---
 
@@ -192,20 +217,20 @@ Resultado do lint: **41 arquivos PHP sem erros de sintaxe**.
 |-----------|--------|
 | RS01 Senhas | 03 |
 | RS02 Autenticação | 02, 13 |
-| RS03 Permissões | 01, 06, 07, 14 |
+| RS03 Permissões | 01, 06, 07, 14, 18 |
 | RS04 SQLi | 08 |
-| RS05 XSS | 09 |
-| RS06 IDOR | 04, 11 |
+| RS05 XSS | 09, 19 |
+| RS06 IDOR | 04, 11, 19 |
 | RS07 CSRF | 10, 16 |
-| RS08 Sessão | 12, 15 |
-| RS09 Validação | 05, 11, 14 |
-| RS10 Escalonamento | 05 |
+| RS08 Sessão | 12, 15, 17 |
+| RS09 Validação | 05, 11, 14, 17, 19 |
+| RS10 Escalonamento | 05, 20 |
 
 ---
 
 ## 7. Limpeza
 
-Os testes criam registros temporários e os removem ao final de cada caso. A suíte também limpa `login_attempts`. Caso uma execução seja interrompida, é seguro rodar novamente após:
+Os testes criam registros temporários e os removem ao final de cada caso. A suíte também limpa `login_attempts` e remove comentários/contas temporárias. Caso uma execução seja interrompida, é seguro rodar novamente após:
 
 ```bash
 php scripts/setup.php

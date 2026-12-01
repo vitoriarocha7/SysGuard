@@ -12,7 +12,7 @@ Este documento registra como a Inteligência Artificial foi utilizada na constru
 - Todo código gerado foi **revisado**, testado com `php -l` e validado pela suíte de segurança.
 - Credenciais reais nunca foram enviadas ou commitadas; o `.env` é local e ignorado.
 - Decisões de arquitetura, modelagem e segurança foram conferidas contra os requisitos do enunciado.
-- O resultado final foi verificado por testes automatizados (16 casos) e inspeção manual.
+- O resultado final foi verificado por testes automatizados (20 casos) e inspeção manual.
 
 ---
 
@@ -43,7 +43,7 @@ Este documento registra como a Inteligência Artificial foi utilizada na constru
 
 > **Prompt:** “O nome do sistema será SysGuard (Sistema de Monitoramento e Proteção). Aplique essa identidade na interface, nos títulos e na documentação.”
 
-**Resultado:** nome, logo de escudo, paleta azul-marinho + verde e textos de “central de chamados” em todas as telas.
+**Resultado:** nome, logo de escudo, paleta azul-marinho + branco e textos de “central de chamados” em todas as telas.
 
 **Ajuste humano:** revisão de consistência do nome em títulos, `config` e layouts.
 
@@ -113,17 +113,27 @@ Este documento registra como a Inteligência Artificial foi utilizada na constru
 
 > **Prompt:** “Escreva uma suíte em PHP com cURL cobrindo os 12 itens obrigatórios de segurança e extras: CSRF, IDOR, SQLi, XSS, escalonamento, sessão, throttle e fluxo administrativo. Faça os testes criarem e limparem seus próprios dados.”
 
-**Resultado:** `tests/run.php` com 16 casos.
+**Resultado:** `tests/run.php` com 20 casos.
 
 **Ajuste humano:** correção de uma expectativa incorreta (lista de chamados retorna 200, não 303) e ajuste do throttle para usar `NOW()` do banco.
 
 ---
 
-### Etapa 10 — Documentação e versionamento
+### Etapa 10 — Extras de gestão e colaboração
 
-> **Prompt:** “Produza README, PLANEJAMENTO, SEGURANCA (mapeando RS01–RS10), TESTES e PROMPTS. Depois organize commits Git incrementais, garantindo que `.env` não seja versionado.”
+> **Prompt:** “Adicione gestão de usuários para o administrador (ativar/bloquear, promover/rebaixar) e histórico de comentários por chamado. Impeça auto-bloqueio, autorrebaixamento e remoção do último admin ativo. Comentários devem ser visíveis apenas ao autor e à administração, com escape de saída e auditoria.”
 
-**Resultado:** documentação completa e histórico de commits lógicos.
+**Resultado:** `UserController`, `CommentRepository`, rotas `/admin/users` e `/tickets/{id}/comentarios`, migração idempotente de `users.active`, tabela `ticket_comments`, telas e estilos.
+
+**Ajuste humano:** validação de que a conta desativada perde a sessão, de que o último admin é preservado e de que comentários de terceiros retornam 403 (testes 17–20).
+
+---
+
+### Etapa 11 — Documentação e versionamento
+
+> **Prompt:** “Produza README, PLANEJAMENTO, SEGURANCA (mapeando RS01–RS10), TESTES, VALIDACAO e PROMPTS. Depois organize commits Git incrementais, garantindo que `.env` não seja versionado e publicando no repositório informado.”
+
+**Resultado:** documentação completa, histórico de commits lógicos e publicação no GitHub.
 
 ---
 
@@ -139,14 +149,16 @@ Este documento registra como a Inteligência Artificial foi utilizada na constru
 | Token CSRF só em algumas rotas | **Ajustado** para global | Cobertura uniforme |
 | Janela de throttle com hora do PHP | **Ajustado** para `NOW()` do banco | Evita divergência de fuso |
 | `rowCount` como única prova de update | **Ajustado** com verificação no banco | `rowCount` pode ser 0 em update idêntico |
+| Exclusão de usuários | **Rejeitada** em favor de desativação lógica | Preserva chamados, comentários e auditoria |
+| Perfil editável pelo próprio usuário | **Rejeitado** | Risco de escalonamento; só admin altera, com travas |
 
 ---
 
 ## 5. Verificações humanas realizadas
 
 - Leitura integral de cada arquivo gerado antes de considerar concluído.
-- `php -l` em todos os arquivos PHP (41 arquivos, sem erros).
-- Execução da suíte completa até `16 aprovado(s), 0 reprovado(s)`.
+- `php -l` em todos os arquivos PHP (44 arquivos, sem erros).
+- Execução da suíte completa até `20 aprovado(s), 0 reprovado(s)`.
 - Teste de páginas públicas e assets via HTTP (login, cadastro, CSS, JS).
 - Conferência de que `.env` está no `.gitignore` e não é versionado.
 - Revisão de que nenhuma senha real aparece no repositório.

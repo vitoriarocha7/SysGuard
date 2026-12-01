@@ -10,14 +10,14 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 |-----------|------|--------------------|-------|
 | RS01 | Senhas | Hash bcrypt + validação de força | 03 |
 | RS02 | Autenticação | Login genérico + throttling | 02, 13 |
-| RS03 | Permissões | Guards `auth`/`admin` + checagem por registro | 01, 06, 07 |
+| RS03 | Permissões | Guards `auth`/`admin` + checagem por registro | 01, 06, 07, 18 |
 | RS04 | SQL Injection | PDO com prepared statements reais | 08 |
-| RS05 | XSS | Escape de saída em todas as views | 09 |
-| RS06 | IDOR | Verificação de propriedade no controller | 04 |
+| RS05 | XSS | Escape de saída em todas as views | 09, 19 |
+| RS06 | IDOR | Verificação de propriedade no controller | 04, 19 |
 | RS07 | CSRF | Token em todo POST + `hash_equals` | 10, 16 |
-| RS08 | Sessão | Regeneração, timeouts, cookie seguro | 12, 15 |
-| RS09 | Validação | Validação server-side de todos os campos | 05, 11 |
-| RS10 | Escalonamento | Perfil nunca vem do cliente | 05 |
+| RS08 | Sessão | Regeneração, timeouts, cookie seguro | 12, 15, 17 |
+| RS09 | Validação | Validação server-side de todos os campos | 05, 11, 17, 19 |
+| RS10 | Escalonamento | Perfil nunca vem do cliente; mudança só por admin | 05, 20 |
 
 ---
 
@@ -67,18 +67,21 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 
 **Controle implementado:**
 - Middleware no roteador: `auth` (exige login), `guest` (só visitante), `admin` (exige administrador).
-- Rotas administrativas protegidas por `admin`: `/admin` e `POST /tickets/{id}/atendimento`.
-- Segunda barreira no controller `TicketController::adminUpdate()` com `Auth::isAdmin()`.
+- Rotas administrativas protegidas por `admin`: `/admin`, `/admin/users`, ativação/perfil de usuários e `POST /tickets/{id}/atendimento`.
+- Segunda barreira no controller `TicketController::adminUpdate()` com `Auth::isAdmin()` e em `UserController::requireAdmin()`.
 - Escopo de dados no repositório: funcionário filtra por `user_id`; administrador consulta todos.
+- Contas com `active = 0` são rejeitadas no login e têm a sessão destruída na próxima requisição.
 
 **Arquivos:**
 - `app/Router.php` — `runMiddleware`.
-- `app/Auth.php` — `requireAuth`, `requireGuest`, `requireAdmin`.
+- `app/Auth.php` — `requireAuth`, `requireGuest`, `requireAdmin` e validação de `active`.
 - `app/routes.php`
 - `app/Controllers/TicketController.php`
+- `app/Controllers/UserController.php`
 - `app/Repositories/TicketRepository.php`
+- `app/Repositories/UserRepository.php`
 
-**Evidência:** funcionário recebe 403 em `/admin` e mantém acesso à própria lista (testes 06 e 07).
+**Evidência:** funcionário recebe 403 em `/admin` e em `/admin/users`, e mantém acesso à própria lista (testes 06, 07 e 18).
 
 ---
 
@@ -107,12 +110,12 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 
 ## RS05 — Prevenção de XSS
 
-**Risco:** execução de scripts injetados em título, descrição ou resposta.
+**Risco:** execução de scripts injetados em título, descrição, resposta ou comentário.
 
 **Controle implementado:**
 - Função `e()` central (`htmlspecialchars` com `ENT_QUOTES | ENT_SUBSTITUTE`, UTF-8).
 - **Toda** saída dinâmica nas views é escapada.
-- Descrições e respostas usam `nl2br(e(...))` — preserva quebras de linha sem interpretar HTML.
+- Descrições, respostas e comentários usam `nl2br(e(...))` — preserva quebras de linha sem interpretar HTML.
 - CSP restritiva (`default-src 'self'; script-src 'self'`) sem `unsafe-inline`.
 - JavaScript externo (`assets/js/app.js`), sem scripts inline.
 
@@ -121,7 +124,7 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 - `app/Views/**` — todas as saídas.
 - `app/Support/Security.php` — CSP.
 
-**Evidência:** `<script>alert(1)</script>` e `<img onerror>` aparecem escapados (`&lt;script&gt;…`), sem execução (teste 09).
+**Evidência:** `<script>alert(1)</script>` e `<img onerror>` aparecem escapados (`&lt;script&gt;…`), sem execução (testes 09 e 19).
 
 ---
 
@@ -133,15 +136,17 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 - `authorizeView`: funcionário só vê chamado com `user_id` igual ao seu; administrador vê todos.
 - `authorizeEdit`: exige propriedade **e** status `pendente`.
 - `authorizeDelete`: administrador pode qualquer um; funcionário exige propriedade **e** `pendente`.
+- `addComment`: administrador comenta qualquer chamado; funcionário só o próprio; terceiros recebem 403.
 - As queries de escrita também repetem a condição (`WHERE id = :id AND user_id = :user_id AND status = 'pendente'`), como defesa em profundidade.
 - IDs de rota são convertidos para inteiro no roteador.
 
 **Arquivos:**
 - `app/Controllers/TicketController.php`
 - `app/Repositories/TicketRepository.php`
+- `app/Repositories/CommentRepository.php`
 - `app/Router.php`
 
-**Evidência:** Carlos recebe 403 ao acessar e editar chamado de Mariana (teste 04).
+**Evidência:** Carlos recebe 403 ao acessar/editar chamado de Mariana e Mariana não consegue comentar no chamado de Carlos (testes 04 e 19).
 
 ---
 
@@ -197,6 +202,8 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 - Login: e-mail ≤ 190, senha ≤ 1024 (com hash dummy quando não existe).
 - Chamado: título 5–120, descrição 10–5.000, categoria/prioridade em listas fechadas.
 - Atendimento: status em `STATUSES`, transição válida, resposta ≤ 5.000.
+- Comentário: corpo obrigatório e ≤ 2.000 caracteres.
+- Gestão de usuários: ID inteiro, perfil restrito a `funcionario`/`administrador`; auto-bloqueio e autorrebaixamento proibidos.
 - IDs sempre convertidos para inteiro.
 - Erros retornam o formulário com mensagens por campo (sem perder os dados válidos).
 - Regras equivalentes reforçadas no banco por `CHECK` e `ENUM`.
@@ -204,10 +211,11 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 **Arquivos:**
 - `app/Controllers/AuthController.php`
 - `app/Controllers/TicketController.php`
+- `app/Controllers/UserController.php`
 - `app/Models/Ticket.php`
 - `database/schema.sql`
 
-**Evidência:** edição de chamado não pendente retorna 403 e não altera o registro (teste 11).
+**Evidência:** edição de chamado não pendente retorna 403; conta inativa não autentica; comentário inválido/de terceiro é rejeitado (testes 11, 17 e 19).
 
 ---
 
@@ -218,16 +226,18 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 **Controle implementado:**
 - O cadastro público **não lê** nenhum campo de perfil/role.
 - `UserRepository::createEmployee` grava `perfil = 'funcionario'` fixo no SQL.
-- Administrador é criado apenas por `database/seed.php`, fora da aplicação web.
+- Administrador é criado inicialmente por `database/seed.php`, fora da aplicação web.
+- A promoção/rebaixamento posterior exige sessão de administrador, rota com middleware `admin`, verificação no controller e registro em auditoria.
+- O sistema impede alterar o próprio perfil, desativar a própria conta e remover o último administrador ativo.
 - Guards verificam o perfil **do banco** a cada requisição (não confiam em dados do cliente).
-- Nenhum endpoint permite alterar `perfil` de usuário.
 
 **Arquivos:**
 - `app/Controllers/AuthController.php` — `register`.
-- `app/Repositories/UserRepository.php` — `createEmployee`.
+- `app/Controllers/UserController.php` — `toggleRole`, `toggleActive`.
+- `app/Repositories/UserRepository.php` — `createEmployee`, `setRole`, `setActive`.
 - `database/seed.php`
 
-**Evidência:** cadastro com `perfil=administrador` e `role=administrador` no corpo resulta em `funcionario`, e o acesso a `/admin` retorna 403 (teste 05).
+**Evidência:** cadastro com `perfil=administrador` e `role=administrador` resulta em `funcionario`; administrador não consegue se rebaixar nem desativar a própria conta (testes 05 e 20).
 
 ---
 
@@ -238,7 +248,10 @@ Este documento mapeia os requisitos de segurança **RS01–RS10** para as implem
 | Cabeçalhos de segurança | `Security::sendHeaders()`: CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`, HSTS em HTTPS |
 | Anti-clickjacking | `X-Frame-Options: DENY` + `frame-ancestors 'none'` |
 | Exposição de arquivos | `.htaccess` bloqueia `.env`, `.git`, arquivos ocultos e pastas internas |
-| Auditoria | `audit_logs` registra login, falha, bloqueio, logout, cadastro e operações de chamado |
+| Auditoria | `audit_logs` registra login, falha, bloqueio, logout, cadastro, operações de chamado, comentários e alterações de conta |
+| Contas desativadas | Login recusado com mensagem genérica; sessão existente é destruída em `Auth::user()` |
+| Continuidade administrativa | Não é possível desativar/rebaixar a própria conta nem remover o último administrador ativo |
+| Comentários | Tabela própria com FK para chamado/usuário, autorização no controller e escape de saída |
 | Erros seguros | `APP_DEBUG=false`; detalhes vão para `error_log`, usuário vê mensagem genérica |
 | Sessão/CSRF em erros | `HttpException` renderiza 403/404/405/419 de forma controlada |
 

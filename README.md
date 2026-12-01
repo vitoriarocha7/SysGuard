@@ -3,6 +3,8 @@
 Sistema Full Stack de **chamados de TI** com autenticação, autorização por perfil, CRUD com escopo de propriedade, painel de indicadores e trilha de auditoria. Desenvolvido em **PHP puro (sem framework) + MySQL/MariaDB**, com foco em segurança de aplicações web.
 
 > Projeto acadêmico da atividade final Full Stack. O nome do produto é **SysGuard**.
+>
+> Repositório: <https://github.com/vitoriarocha7/SysGuard>
 
 ---
 
@@ -10,10 +12,12 @@ Sistema Full Stack de **chamados de TI** com autenticação, autorização por p
 
 O SysGuard centraliza a abertura e o atendimento de solicitações de suporte:
 
-- **Funcionário** abre chamados, acompanha o status, edita e exclui os próprios chamados **apenas enquanto pendentes**.
-- **Administrador** visualiza todos os chamados, identifica o autor, altera o status seguindo um fluxo obrigatório, registra respostas e pode excluir qualquer chamado.
+- **Funcionário** abre chamados, acompanha o status, comenta o atendimento, edita e exclui os próprios chamados **apenas enquanto pendentes**.
+- **Administrador** visualiza todos os chamados, identifica o autor, altera o status seguindo um fluxo obrigatório, registra respostas, comenta o histórico e pode excluir qualquer chamado.
+- **Gestão de usuários** permite ao administrador ativar/bloquear contas e promover/rebaixar perfis, com proteção contra auto-bloqueio e remoção do último administrador ativo.
 - **Painel** mostra contadores calculados diretamente no banco, com escopo de acordo com o perfil (funcionário vê só os seus; administrador vê todos).
-- **Auditoria** registra logins, falhas de autenticação, cadastros e operações sobre chamados.
+- **Histórico de comentários** mantém a conversa entre solicitante e equipe de TI, com autor, perfil e data.
+- **Auditoria** registra logins, falhas de autenticação, cadastros, operações sobre chamados, comentários e alterações de contas.
 
 O fluxo de status é estritamente sequencial:
 
@@ -51,14 +55,14 @@ ATIVIDADEFINAL_FULLSTACK/
 │   ├── Database.php           # conexão PDO singleton (prepared, sem emulação)
 │   ├── View.php               # renderização de views e layouts
 │   ├── helpers.php            # helpers de escape, URL, flash e formatação
-│   ├── Controllers/           # Auth, Dashboard, Ticket
+│   ├── Controllers/           # Auth, Dashboard, Ticket, User
 │   ├── Models/Ticket.php      # regras de status/transição/categorias
-│   ├── Repositories/          # User, Ticket, LoginAttempt, Audit
+│   ├── Repositories/          # User, Ticket, Comment, LoginAttempt, Audit
 │   ├── Support/               # Env, Security, Audit, Flash, HttpException
 │   └── Views/                 # layouts, partials e telas
 ├── database/
-│   ├── schema.sql             # DDL (users, tickets, login_attempts, audit_logs)
-│   └── seed.php               # admin + funcionários + chamados fictícios
+│   ├── schema.sql             # DDL (users, tickets, ticket_comments, login_attempts, audit_logs)
+│   └── seed.php               # admin + funcionários + chamados + comentários fictícios
 ├── public/
 │   ├── index.php              # front controller (document root)
 │   ├── .htaccess
@@ -66,7 +70,7 @@ ATIVIDADEFINAL_FULLSTACK/
 ├── scripts/
 │   └── setup.php              # cria o banco e aplica o schema
 ├── tests/
-│   └── run.php                # suíte de segurança (16 testes via cURL)
+│   └── run.php                # suíte de segurança (20 testes via cURL)
 ├── .env.example               # modelo de configuração (versionado)
 ├── .env                       # configuração local (IGNORADO no Git)
 ├── .gitignore
@@ -75,6 +79,7 @@ ATIVIDADEFINAL_FULLSTACK/
 ├── PLANEJAMENTO.md
 ├── SEGURANCA.md
 ├── TESTES.md
+├── VALIDACAO.md
 └── PROMPTS.md
 ```
 
@@ -134,19 +139,19 @@ php scripts/setup.php
 php database/seed.php
 ```
 
-O `setup.php` cria o banco `chamados_db` (nome configurável em `DB_NAME`) com `utf8mb4` e aplica `database/schema.sql`. O `seed.php` é **idempotente**: não duplica usuários nem chamados já existentes.
+O `setup.php` cria o banco `chamados_db` (nome configurável em `DB_NAME`) com `utf8mb4`, aplica `database/schema.sql` e executa migrações idempotentes (por exemplo, a coluna `users.active`). O `seed.php` é **idempotente**: não duplica usuários, chamados ou comentários já existentes.
 
 ### Credenciais de demonstração
 
-O seed cria as seguintes contas (as senhas vêm do seu `.env`, não são versionadas):
+O seed cria as seguintes contas fictícias. As senhas abaixo correspondem ao `.env` de demonstração deste projeto — **troque-as em qualquer ambiente real**:
 
-| Perfil | E-mail |
-|--------|--------|
-| Administrador | `roberto.admin@example.com` |
-| Funcionário | `carlos@example.com` |
-| Funcionária | `mariana@example.com` |
+| Perfil | E-mail | Senha de demonstração |
+|--------|--------|-----------------------|
+| Administrador | `roberto.admin@example.com` | `Admin#2026!Seguro` |
+| Funcionário | `carlos@example.com` | `Demo#2026!Seguro` |
+| Funcionária | `mariana@example.com` | `Demo#2026!Seguro` |
 
-O administrador usa `ADMIN_PASSWORD`; os funcionários usam `DEMO_USER_PASSWORD`.
+O administrador usa `ADMIN_PASSWORD`; os funcionários usam `DEMO_USER_PASSWORD`. Se o seu `.env` tiver valores diferentes, valem os valores configurados nele.
 
 ---
 
@@ -185,9 +190,16 @@ Aponte o *VirtualHost* (ou o `DocumentRoot`) para a pasta `public/`. Os arquivos
 ### Chamados
 - Criação com título, descrição, categoria e prioridade validados no servidor.
 - Listagem paginada com busca textual e filtros por status, prioridade e categoria.
-- Detalhe com linha do tempo do fluxo e resposta do administrador.
+- Detalhe com linha do tempo do fluxo, resposta oficial e histórico de comentários.
+- Comentários disponíveis ao autor do chamado e aos administradores, com escape de saída.
 - Edição/exclusão por funcionário restritas ao próprio chamado e ao status `pendente`.
 - Administrador atualiza status (transições válidas) e resposta; pode excluir qualquer chamado.
+
+### Gestão de usuários (administrador)
+- Listagem paginada com busca por nome/e-mail e contagem de chamados por conta.
+- Ativação e bloqueio de contas; contas inativas não autenticam e perdem a sessão.
+- Promoção e rebaixamento de perfil, sempre com registro de auditoria.
+- Proteções contra auto-bloqueio, autorrebaixamento e remoção do último administrador ativo.
 
 ### Painel
 - Contadores por status calculados por `COUNT/SUM` no banco.
@@ -206,7 +218,8 @@ Resumo (detalhes em [`SEGURANCA.md`](SEGURANCA.md)):
 - **SQL Injection**: 100% PDO com *prepared statements* e `ATTR_EMULATE_PREPARES=false`.
 - **XSS**: toda saída passa por `e()` (`htmlspecialchars` com `ENT_QUOTES`).
 - **CSRF**: token em **todo** POST, validado antes do controller, com `hash_equals` e rotação após login.
-- **Escalonamento de privilégio**: cadastro ignora qualquer campo de perfil; admin só via seed.
+- **Escalonamento de privilégio**: cadastro ignora qualquer campo de perfil; a alteração de perfil exige administrador autenticado, com auditoria e proteção do último admin ativo.
+- **Contas desativadas**: não autenticam, recebem mensagem genérica e têm a sessão encerrada na próxima requisição.
 - **Força bruta**: throttling por e-mail+IP e por IP, com janela configurável.
 - **Cabeçalhos**: CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` e HSTS em HTTPS.
 - **Auditoria**: registro de ações sensíveis em `audit_logs`.
@@ -224,7 +237,7 @@ php tests/run.php
 Resultado esperado (última execução):
 
 ```
-Resultado: 16 aprovado(s), 0 reprovado(s), 16 total.
+Resultado: 20 aprovado(s), 0 reprovado(s), 20 total.
 ```
 
 Detalhes dos casos em [`TESTES.md`](TESTES.md).
@@ -236,6 +249,7 @@ Detalhes dos casos em [`TESTES.md`](TESTES.md).
 - [`PLANEJAMENTO.md`](PLANEJAMENTO.md) — requisitos, modelagem, decisões e cronograma.
 - [`SEGURANCA.md`](SEGURANCA.md) — mapeamento RS01–RS10 e controles implementados.
 - [`TESTES.md`](TESTES.md) — plano de testes e resultados.
+- [`VALIDACAO.md`](VALIDACAO.md) — 15 perguntas de validação com respostas e evidências.
 - [`PROMPTS.md`](PROMPTS.md) — registro do uso de IA no desenvolvimento.
 
 ---

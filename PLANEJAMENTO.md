@@ -22,8 +22,8 @@ Construir um sistema Full Stack de **chamados de TI** seguro, em PHP + MySQL, qu
 
 | Perfil | Como é criado | Permissões |
 |--------|---------------|------------|
-| `funcionario` | Cadastro público (sempre) | Abrir, listar, ver, editar e excluir **os próprios** chamados enquanto `pendente`; acompanhar status e resposta |
-| `administrador` | Somente via `database/seed.php` | Ver **todos** os chamados, identificar autores, alterar status, responder e excluir qualquer chamado |
+| `funcionario` | Cadastro público (sempre) | Abrir, listar, ver, comentar, editar e excluir **os próprios** chamados enquanto `pendente`; acompanhar status e resposta |
+| `administrador` | Somente via `database/seed.php`; depois pode promover outros usuários | Ver **todos** os chamados, identificar autores, alterar status, responder, comentar, excluir qualquer chamado e gerenciar contas/perfis |
 
 ### 2.2 Regras de negócio
 
@@ -51,6 +51,8 @@ Construir um sistema Full Stack de **chamados de TI** seguro, em PHP + MySQL, qu
 | RF10 | Administrador excluir qualquer chamado |
 | RF11 | Exibir painel com contadores por status |
 | RF12 | Registrar auditoria das ações sensíveis |
+| RF13 | Administrador ativar/bloquear contas e promover/rebaixar perfis |
+| RF14 | Manter histórico de comentários por chamado, restrito ao autor e à administração |
 
 ### 2.4 Requisitos não funcionais (RNF)
 
@@ -72,6 +74,7 @@ Construir um sistema Full Stack de **chamados de TI** seguro, em PHP + MySQL, qu
 - `email` (VARCHAR 190, UNIQUE)
 - `password_hash` (VARCHAR 255)
 - `perfil` (ENUM `funcionario`, `administrador`)
+- `active` (TINYINT 0/1; contas inativas não autenticam)
 - `created_at` (TIMESTAMP)
 
 **tickets**
@@ -89,6 +92,13 @@ Construir um sistema Full Stack de **chamados de TI** seguro, em PHP + MySQL, qu
 - `id`, `email`, `ip`, `attempted_at`
 - Índices para consulta por `(email, ip, attempted_at)` e `(ip, attempted_at)`.
 
+**ticket_comments**
+- `id` (PK)
+- `ticket_id` (FK → tickets.id, ON DELETE CASCADE)
+- `user_id` (FK → users.id, ON DELETE SET NULL)
+- `body` (TEXT, 1–2.000 caracteres na aplicação)
+- `created_at` (TIMESTAMP)
+
 **audit_logs**
 - `id`, `user_id` (FK → users.id, ON DELETE SET NULL), `action`, `entity`, `entity_id`, `details`, `ip`, `user_agent`, `created_at`.
 
@@ -97,14 +107,16 @@ Construir um sistema Full Stack de **chamados de TI** seguro, em PHP + MySQL, qu
 ```
 users (1) ──── (N) tickets
 users (1) ──── (N) audit_logs   (SET NULL ao excluir usuário)
+tickets (1) ── (N) ticket_comments (CASCADE ao excluir chamado)
+users (1) ──── (N) ticket_comments (SET NULL ao excluir usuário)
 ```
 
 ### 3.3 Restrições
 
-- FKs com `ON UPDATE CASCADE` / `ON DELETE RESTRICT` (tickets) e `SET NULL` (audit).
-- `CHECK` de tamanho mínimo para `nome`, `titulo` e `descricao`.
+- FKs com `ON UPDATE CASCADE` / `ON DELETE RESTRICT` (tickets), `CASCADE` (comentários do chamado) e `SET NULL` (audit e autor do comentário).
+- `CHECK` de tamanho mínimo para `nome`, `titulo`, `descricao` e corpo do comentário; `CHECK` de `active IN (0,1)`.
 - `UNIQUE` em `users.email`.
-- Índices para filtros por status, prioridade e data.
+- Índices para filtros por status, prioridade, data, conta ativa e comentários por chamado.
 
 ---
 
@@ -154,6 +166,8 @@ Rotas declaradas em `app/routes.php` no formato `[método, caminho, handler, mid
 | Seed idempotente | Facilita reexecução e avaliação |
 | `.env` ignorado no Git | Evita vazamento de credenciais |
 | Testes via cURL em PHP | Sem dependências; valida o comportamento HTTP real |
+| Desativação lógica de contas | Preserva histórico e permite reativação sem apagar dados |
+| Comentários em tabela própria | Mantém a conversa separada da resposta oficial e permite auditoria |
 
 ---
 
@@ -179,9 +193,10 @@ Rotas declaradas em `app/routes.php` no formato `[método, caminho, handler, mid
 | 6. Painéis | Dashboard do funcionário e painel administrativo |
 | 7. Segurança | Guards, validações, headers, auditoria |
 | 8. Interface | CSS/JS, identidade SysGuard, responsividade |
-| 9. Testes | `tests/run.php` com 16 casos |
-| 10. Documentação | README, Segurança, Testes, Prompts |
-| 11. Versionamento | Commits Git incrementais |
+| 9. Extras | Gestão de usuários e histórico de comentários |
+| 10. Testes | `tests/run.php` com 20 casos |
+| 11. Documentação | README, Segurança, Testes, Validação, Prompts |
+| 12. Versionamento | Commits Git incrementais |
 
 ---
 
@@ -197,7 +212,10 @@ Rotas declaradas em `app/routes.php` no formato `[método, caminho, handler, mid
 - [x] POST sem CSRF é rejeitado (419).
 - [x] Senhas armazenadas apenas como hash.
 - [x] Painel com contadores no banco e escopo correto.
-- [x] Suíte com 16 testes aprovados.
+- [x] Administrador gerencia contas e perfis com travas de segurança.
+- [x] Contas desativadas não autenticam e perdem a sessão.
+- [x] Histórico de comentários restrito ao autor e à administração.
+- [x] Suíte com 20 testes aprovados.
 - [x] `.env` fora do versionamento.
 
 ---
@@ -212,3 +230,5 @@ Rotas declaradas em `app/routes.php` no formato `[método, caminho, handler, mid
 | Força bruta | Throttling por e-mail+IP e por IP |
 | Exposição de pastas internas | `.htaccess` + document root em `public/` |
 | Divergência de fuso nos bloqueios | Uso de `NOW()` do banco nas janelas de tentativa |
+| Conta desativada com sessão aberta | `Auth::user()` valida `active` a cada requisição e destrói a sessão |
+| Perda do último administrador | Bloqueio de autodesativação, autorrebaixamento e remoção do último admin ativo |

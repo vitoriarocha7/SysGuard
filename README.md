@@ -62,7 +62,8 @@ ATIVIDADEFINAL_FULLSTACK/
 │   └── Views/                 # layouts, partials e telas
 ├── database/
 │   ├── schema.sql             # DDL (users, tickets, ticket_comments, login_attempts, audit_logs)
-│   └── seed.php               # admin + funcionários + chamados + comentários fictícios
+│   ├── seed.php               # admin + funcionários + chamados + comentários fictícios
+│   └── dump.sql               # dump completo (estrutura + dados) para importação direta
 ├── public/
 │   ├── index.php              # front controller (document root)
 │   ├── .htaccess
@@ -140,6 +141,16 @@ php database/seed.php
 ```
 
 O `setup.php` cria o banco `chamados_db` (nome configurável em `DB_NAME`) com `utf8mb4`, aplica `database/schema.sql` e executa migrações idempotentes (por exemplo, a coluna `users.active`). O `seed.php` é **idempotente**: não duplica usuários, chamados ou comentários já existentes.
+
+### Alternativa: importar o dump pronto
+
+O arquivo [`database/dump.sql`](database/dump.sql) contém a **estrutura + os dados fictícios** em um único arquivo, já com `CREATE DATABASE` e `USE chamados_db`:
+
+```bash
+mysql -h 127.0.0.1 -u root -p < database/dump.sql
+```
+
+No **phpMyAdmin**, use a aba **Importar** e selecione `database/dump.sql`. O dump não inclui o `.env` nem credenciais reais; as senhas das contas demo são as mesmas do seed e estão documentadas abaixo.
 
 ### Credenciais de demonstração
 
@@ -257,5 +268,5 @@ Detalhes dos casos em [`TESTES.md`](TESTES.md).
 ## 11. Observações de entrega
 
 - Nenhuma credencial real é versionada; o `.env` é ignorado.
-- O banco pode ser recriado do zero com `scripts/setup.php` + `database/seed.php`.
+- O banco pode ser recriado do zero com `scripts/setup.php` + `database/seed.php`, ou importado de uma vez via `database/dump.sql`.
 - O código não usa framework, Composer ou dependências externas.
